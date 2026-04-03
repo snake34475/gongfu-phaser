@@ -5,6 +5,7 @@ import { CHARACTERS } from '../data/CharacterData';
 import { QUESTS } from '../data/QuestData';
 import { EquipmentSystem } from '../systems/EquipmentSystem';
 import { QuestSystem } from '../systems/QuestSystem';
+import { MobileControls } from '../systems/MobileControls';
 
 export class GameScene extends Phaser.Scene {
   private player!: Player;
@@ -20,6 +21,7 @@ export class GameScene extends Phaser.Scene {
   private enemies: Phaser.Physics.Arcade.Sprite[] = [];
   private groundTop: number = 0;
   private groundBottom: number = 0;
+  private mobileControls: MobileControls | null = null;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -37,7 +39,15 @@ export class GameScene extends Phaser.Scene {
 
     const selectedChar = this.registry.get('selectedChar') ?? 'dragon';
     const charConfig = CHARACTERS[selectedChar];
-    this.player = new Player(this, 200, this.groundBottom, charConfig);
+
+    // Mobile controls
+    if (MobileControls.isMobile()) {
+      this.mobileControls = new MobileControls(this);
+      this.mobileControls.create();
+      this.player = new Player(this, 200, this.groundBottom, charConfig, this.mobileControls);
+    } else {
+      this.player = new Player(this, 200, this.groundBottom, charConfig);
+    }
     this.player.setGroundArea(this.groundTop, this.groundBottom);
 
     this.pet = new Pet(this, 150, this.groundBottom, this.player);

@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { StateMachine } from '../systems/StateMachine';
 import type { CharacterConfig } from '../data/CharacterData';
 import { SKILLS } from '../data/SkillData';
+import type { MobileControls } from '../systems/MobileControls';
+import type { MobileInputState } from '../systems/MobileControls';
 
 type Dir = 'up' | 'down' | 'left' | 'right';
 
@@ -78,14 +80,16 @@ export class Player extends Phaser.GameObjects.Container {
   private jumpMarker: Phaser.GameObjects.Graphics | null = null;
 
   private partSprites: Phaser.GameObjects.Sprite[] = [];
+  private mobile: MobileControls | null = null;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, config: CharacterConfig) {
+  constructor(scene: Phaser.Scene, x: number, y: number, config: CharacterConfig, mobile?: MobileControls) {
     super(scene, x, y);
     this.config = config;
     this.hp = config.hp;
     this.mp = config.mp;
     this.maxHp = config.hp;
     this.maxMp = config.mp;
+    this.mobile = mobile || null;
 
     scene.add.existing(this);
 
@@ -317,6 +321,25 @@ export class Player extends Phaser.GameObjects.Container {
     scene.input.keyboard!.on('keydown-O', () => this.handleSkill('skill_o'));
   }
 
+  updateMobileInput(input: MobileInputState) {
+    // Direction keys
+    const dirs: Dir[] = ['up', 'down', 'left', 'right'];
+    dirs.forEach(dir => {
+      if (input.dirHeld[dir] && !this.dirTaps[dir].isHeld) {
+        this.handleDirDown(dir);
+      } else if (!input.dirHeld[dir] && this.dirTaps[dir].isHeld) {
+        this.handleDirUp(dir);
+      }
+    });
+
+    // Action buttons
+    if (input.consumed.attack) this.handleAttack();
+    if (input.consumed.jump) this.handleJump();
+    if (input.consumed.skill_u) this.handleSkill('skill_u');
+    if (input.consumed.skill_i) this.handleSkill('skill_i');
+    if (input.consumed.skill_o) this.handleSkill('skill_o');
+  }
+
   private handleDirDown(dir: Dir) {
     const now = this.scene.time.now;
     const tapInfo = this.dirTaps[dir];
@@ -479,6 +502,11 @@ export class Player extends Phaser.GameObjects.Container {
   }
 
   update(_time: number, delta: number) {
+    // Process mobile input every frame if available
+    if (this.mobile) {
+      this.updateMobileInput(this.mobile.getInput());
+    }
+
     const state = this.stateMachine.currentState;
 
     if (state === 'walk' || state === 'run') {
