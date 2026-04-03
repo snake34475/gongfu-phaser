@@ -35,6 +35,20 @@ export class BootScene extends Phaser.Scene {
       frameWidth: 64,
       frameHeight: 64,
     });
+    this.load.image('dragon_part_1', 'assets/images/dragon_parts/1.png');
+    this.load.image('dragon_part_3', 'assets/images/dragon_parts/3.png');
+    this.load.image('dragon_part_5', 'assets/images/dragon_parts/5.png');
+    this.load.image('dragon_part_7', 'assets/images/dragon_parts/7.png');
+    this.load.image('dragon_part_9', 'assets/images/dragon_parts/9.png');
+    this.load.image('dragon_part_11', 'assets/images/dragon_parts/11.png');
+    this.load.image('dragon_part_13', 'assets/images/dragon_parts/13.png');
+    this.load.image('dragon_part_15', 'assets/images/dragon_parts/15.png');
+    this.load.image('dragon_part_17', 'assets/images/dragon_parts/17.png');
+    this.load.image('dragon_part_20', 'assets/images/dragon_parts/20.png');
+    this.load.image('dragon_part_22', 'assets/images/dragon_parts/22.png');
+    this.load.image('dragon_part_24', 'assets/images/dragon_parts/24.png');
+    this.load.image('dragon_part_26', 'assets/images/dragon_parts/26.png');
+    this.load.image('dragon_part_28', 'assets/images/dragon_parts/28.png');
     this.load.image('npc', 'assets/images/npc.png');
     this.load.image('tileset', 'assets/images/tileset.png');
   }

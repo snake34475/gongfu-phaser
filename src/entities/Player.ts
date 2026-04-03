@@ -10,7 +10,34 @@ interface DirTapInfo {
   isHeld: boolean;
 }
 
-export class Player extends Phaser.Physics.Arcade.Sprite {
+interface DragonPart {
+  name: string;
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+  rotation: number;
+  depth: number;
+}
+
+const DRAGON_PARTS: DragonPart[] = [
+  { name: 'dragon_part_1', x: 33.0 - 28.35, y: 136.4, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_3', x: 1.5 - 28.35, y: 101.8, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_5', x: 1.5 - 28.35, y: 136.45, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_7', x: 26.05 - 28.35, y: 63.75, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_9', x: 21.3 - 28.35, y: 93.3, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_11', x: 44.5 - 28.35, y: 100.0, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_13', x: 2.05 - 28.35, y: 0.05, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_15', x: 12.6 - 28.35, y: 76.3, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_17', x: 37.9 - 28.35, y: 136.95, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_20', x: 21.15 - 28.35, y: 138.85, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_22', x: 17.35 - 28.35, y: 98.0, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_24', x: -0.05 - 28.35, y: 185.65, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_26', x: 56.75 - 28.35, y: 129.8, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+  { name: 'dragon_part_28', x: 3.9 - 28.35, y: 133.7, scaleX: 1.0, scaleY: 1.0, rotation: 0, depth: 0 },
+];
+
+export class Player extends Phaser.GameObjects.Container {
   public stateMachine: StateMachine;
   public config: CharacterConfig;
   public hp: number;
@@ -22,6 +49,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   public groundTop: number = 0;
   public groundBottom: number = 0;
+
+  private bodySprite: Phaser.GameObjects.Sprite;
+  private physicsBody: Phaser.Physics.Arcade.Body;
 
   private skillCooldowns: Map<string, number> = new Map();
 
@@ -41,13 +71,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private moveTimerX: number = 0;
   private moveTimerY: number = 0;
 
+  private jumpGroundX: number = 0;
   private jumpGroundY: number = 0;
   private jumpVelY: number = 0;
   private jumpPeak: boolean = false;
   private jumpMarker: Phaser.GameObjects.Graphics | null = null;
 
+  private partSprites: Phaser.GameObjects.Sprite[] = [];
+
   constructor(scene: Phaser.Scene, x: number, y: number, config: CharacterConfig) {
-    super(scene, x, y, 'player');
+    super(scene, x, y);
     this.config = config;
     this.hp = config.hp;
     this.mp = config.mp;
@@ -55,12 +88,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.maxMp = config.mp;
 
     scene.add.existing(this);
-    scene.physics.add.existing(this);
 
-    const body = this.body as Phaser.Physics.Arcade.Body;
-    body.allowGravity = false;
+    this.bodySprite = scene.add.sprite(0, 0, 'player');
+    this.bodySprite.setVisible(false);
+    this.add(this.bodySprite);
 
-    this.setCollideWorldBounds(true);
+    scene.physics.add.existing(this.bodySprite);
+    this.physicsBody = this.bodySprite.body as Phaser.Physics.Arcade.Body;
+    this.physicsBody.allowGravity = false;
+    this.physicsBody.setCollideWorldBounds(true);
+
+    this.buildDragonParts();
+
+    this.setFlipX(true);
+
     this.setDepth(10);
 
     this.stateMachine = new StateMachine();
@@ -68,6 +109,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.stateMachine.setState('idle');
 
     this.setupInput();
+  }
+
+  private buildDragonParts() {
+    DRAGON_PARTS.forEach((part) => {
+      const sprite = this.scene.add.sprite(part.x, part.y, part.name);
+      sprite.setOrigin(0, 0);
+      sprite.setScale(part.scaleX, part.scaleY);
+      sprite.setRotation(Phaser.Math.DegToRad(part.rotation));
+      this.add(sprite);
+      this.partSprites.push(sprite);
+    });
   }
 
   setGroundArea(top: number, bottom: number) {
@@ -93,9 +145,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (!this.jumpMarker) return;
     this.jumpMarker.clear();
     this.jumpMarker.lineStyle(2, 0xffffff, 0.6);
-    this.jumpMarker.strokeEllipse(this.x, this.jumpGroundY, 30, 10);
+    this.jumpMarker.strokeEllipse(this.jumpGroundX, this.jumpGroundY, 30, 10);
     this.jumpMarker.fillStyle(0xffffff, 0.15);
-    this.jumpMarker.fillEllipse(this.x, this.jumpGroundY, 30, 10);
+    this.jumpMarker.fillEllipse(this.jumpGroundX, this.jumpGroundY, 30, 10);
   }
 
   private destroyJumpMarker() {
@@ -111,7 +163,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       onEnter: () => {
         this.jumpVelY = 0;
         this.setVelocityY(0);
-        this.anims?.play('player_idle', true);
+        this.setFlipX(false);
       },
     });
 
@@ -120,7 +172,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       onEnter: () => {
         this.jumpVelY = 0;
         this.setVelocityY(0);
-        this.anims?.play('player_walk', true);
       },
     });
 
@@ -129,18 +180,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       onEnter: () => {
         this.jumpVelY = 0;
         this.setVelocityY(0);
-        this.anims?.play('player_run', true);
       },
     });
 
     this.stateMachine.add({
       name: 'jump',
       onEnter: () => {
+        this.jumpGroundX = this.x;
         this.jumpGroundY = this.y;
         this.jumpVelY = this.config.jumpForce;
         this.jumpPeak = false;
         this.createJumpMarker();
-        this.anims?.play('player_jump', true);
       },
       onUpdate: (dt: number) => {
         this.jumpVelY += 1200 * dt;
@@ -151,6 +201,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
 
         if (this.jumpPeak && this.y >= this.jumpGroundY) {
+          this.setX(this.jumpGroundX);
           this.setY(this.jumpGroundY);
           this.jumpVelY = 0;
           this.destroyJumpMarker();
@@ -166,23 +217,28 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.stateMachine.add({
       name: 'attack',
       onEnter: () => {
-        this.anims?.play('player_attack', true);
-        this.on('animationcomplete', this.onAnimationComplete);
+        this.scene.time.delayedCall(400, () => {
+          if (this.stateMachine.currentState === 'attack') {
+            this.onAnimationComplete();
+          }
+        });
       },
     });
 
     this.stateMachine.add({
       name: 'skill',
       onEnter: () => {
-        this.anims?.play('player_skill', true);
-        this.on('animationcomplete', this.onAnimationComplete);
+        this.scene.time.delayedCall(500, () => {
+          if (this.stateMachine.currentState === 'skill') {
+            this.onAnimationComplete();
+          }
+        });
       },
     });
 
     this.stateMachine.add({
       name: 'hit',
       onEnter: () => {
-        this.anims?.play('player_hit', true);
         this.scene.time.delayedCall(300, () => {
           if (this.stateMachine.currentState === 'hit') {
             this.onHitEnd();
@@ -195,14 +251,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       name: 'dead',
       onEnter: () => {
         this.jumpVelY = 0;
-        this.anims?.play('player_dead', true);
-        this.disableBody(true, true);
+        this.setPartsAlpha(0.5);
+        this.physicsBody.enable = false;
       },
     });
   }
 
   private onAnimationComplete() {
-    this.off('animationcomplete', this.onAnimationComplete);
     const state = this.stateMachine.currentState;
     if (state === 'attack' || state === 'skill') {
       this.onActionEnd();
@@ -270,8 +325,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     tapInfo.lastTap = now;
     tapInfo.isHeld = true;
 
-    if (dir === 'left') this.setFlipX(true);
-    else if (dir === 'right') this.setFlipX(false);
+    if (dir === 'left') this.setFlipX(false);
+    else if (dir === 'right') this.setFlipX(true);
 
     if (isDoubleTap) {
       this.isRunning = true;
@@ -297,6 +352,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     this.transitionToMovementState();
+  }
+
+  private setFlipX(value: boolean) {
+    this.setScale(value ? -1 : 1, 1);
+  }
+
+  private setPartsAlpha(value: number) {
+    this.partSprites.forEach((sprite) => {
+      sprite.setAlpha(value);
+    });
+  }
+
+  private setVelocityY(value: number) {
+    this.physicsBody.setVelocityY(value);
   }
 
   private applyStepMovement(dt: number, running: boolean) {
@@ -391,6 +460,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.hp <= 0) {
       this.stateMachine.setState('dead');
     }
+  }
+
+  getBodySprite(): Phaser.GameObjects.Sprite {
+    return this.bodySprite;
   }
 
   getAttackDepthY(): number {

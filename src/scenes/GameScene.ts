@@ -117,7 +117,7 @@ export class GameScene extends Phaser.Scene {
     enemyBody.allowGravity = false;
     this.enemies.push(enemy);
 
-    this.physics.add.overlap(this.player, enemy, (_player, _enemy) => {
+    this.physics.add.overlap(this.player.getBodySprite(), enemy, (_player, _enemy) => {
       const state = this.player.stateMachine.currentState;
       if (state === 'attack' || state === 'skill') {
         if (this.player.isInAttackRange(enemy.x, enemy.y, 80)) {
